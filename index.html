@@ -58,6 +58,8 @@
     font-size:16px; font-weight:700; line-height:1.45; padding:4px 6px;
   }
   #message .sub{display:block; font-size:13px; font-weight:600; color:var(--sub);}
+  #message .final-line{display:block; white-space:nowrap;
+    font-size:min(16px, calc((100vw - 40px) / 26.5));}
   .board-wrap{position:relative; width:min(94vw,430px); margin:2px auto 0;}
   .board{
     display:grid; grid-template-columns:.8fr 1.4fr .8fr; grid-template-rows:.8fr 1.4fr .8fr;
@@ -741,7 +743,9 @@ function tutorialDivide(d){
   }
   flashTile(d, true);
   hideFinger();
-  showPop("÷" + d.divisor, false);
+  /* タイマーは動かさず、本番と同じ回復秒数だけ表示する */
+  var bonusMs = d.prime ? PRIME_TIME_BONUS_MS : DIAG_TIME_BONUS_MS;
+  showPop("+" + (bonusMs / 1000) + "s", false);
   nudgeCenter(d);
   trailParts.push("÷" + d.divisor + " → <b>" + (value / d.divisor) + "</b>");
   setValue(value / d.divisor);
@@ -767,7 +771,10 @@ function finishTutorial(){
   buildBoard(DIFFICULTIES[difficulty].primes);
   setValue(null);
   trailParts = []; renderTrail();
-  setMessage("本番は時間制限つき。30問クリアでゲームクリアだよ。");
+  setMessage('<span class="final-line">本番は制限時間10秒。割ると時間が回復するよ。</span>' +
+    '<span class="final-line">斜めで割るとより多く回復するから、</span>' +
+    '<span class="final-line">斜めを活用しよう！</span>' +
+    '<span class="final-line">30問クリアでゲームクリアだよ。</span>');
   startBtn.textContent = "スタート";
   renderHud();
   updateControls();
