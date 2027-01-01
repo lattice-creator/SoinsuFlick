@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>素因数フリック</title>
+<style>
+  :root{
+    --bg:#e9eef6; --panel:#ffffff; --ink:#17233b; --sub:#5b6b85;
+    --tile:#ffffff; --tile-edge:#c9d4e6; --center:#17233b; --center-ink:#ffffff;
+    --diag-ink:#7c8aa3; --shadow:0 10px 28px rgba(23,35,59,.14);
+    --accent:#2563eb; --good:#059669; --bad:#dc2626;
+    --c0:#2563eb; --c1:#059669; --c2:#d97706; --c3:#9333ea;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1322; --panel:#172036; --ink:#eef2fb; --sub:#9fb0cc;
+      --tile:#1c2742; --tile-edge:#33436a; --center:#f5b301; --center-ink:#1c1602;
+      --diag-ink:#8496b8; --shadow:0 10px 28px rgba(0,0,0,.45);
+      --accent:#5b8cff; --good:#34d399; --bad:#f87171;
+      --c0:#5b8cff; --c1:#34d399; --c2:#fbbf24; --c3:#c084fc;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  main{max-width:480px; margin:0 auto; padding:14px 14px 28px;}
+  .hud{display:grid; grid-template-columns:1fr 1.2fr 1fr; gap:8px; margin-bottom:10px;}
+  .hud .cell{background:var(--panel); border:1px solid var(--tile-edge); border-radius:14px;
+    padding:7px 4px 8px; text-align:center; box-shadow:var(--shadow);}
+  .hud .label{font-size:11px; color:var(--sub); letter-spacing:.08em;}
+  .hud .value{font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.25;}
+  .hud .value small{font-size:13px; color:var(--sub); font-weight:700;}
+  .gauge{height:12px; background:var(--panel); border:1px solid var(--tile-edge);
+    border-radius:999px; overflow:hidden; margin-bottom:6px;}
+  #gauge-fill{height:100%; width:100%; background:var(--good); border-radius:999px;
+    transition:width .08s linear, background .2s;}
+  #gauge-fill.low{background:var(--bad);}
+  .gauge-wrap{position:relative;}
+  #time-penalty{
+    position:absolute; right:4px; top:14px; z-index:7; pointer-events:none;
+    font-size:18px; font-weight:900; color:var(--bad); opacity:0;
+    text-shadow:0 1px 0 var(--panel), 0 0 8px var(--bg);
+  }
+  #time-penalty.show{animation:penalty .8s ease-out;}
+  @keyframes penalty{
+    0%{opacity:0; transform:translateY(-4px) scale(.85);}
+    20%{opacity:1; transform:translateY(0) scale(1.1);}
+    100%{opacity:0; transform:translateY(8px) scale(1);}
+  }
+  #message{
+    min-height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    font-size:16px; font-weight:700; line-height:1.45; padding:4px 6px;
+  }
+  #message .sub{display:block; font-size:13px; font-weight:600; color:var(--sub);}
+  .board-wrap{position:relative; width:min(94vw,430px); margin:2px auto 0;}
+  .board{
+    display:grid; grid-template-columns:.8fr 1.4fr .8fr; grid-template-rows:.8fr 1.4fr .8fr;
+    gap:4px; aspect-ratio:1/1; touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  .dir-label{
+    display:flex; align-items:center; justify-content:center; gap:2px;
+    pointer-events:none; user-select:none; -webkit-user-select:none;
+    transition:transform .15s, color .15s;
+  }
+  .dir-label .num{font-size:clamp(26px,8vw,34px); font-weight:900; line-height:1; font-variant-numeric:tabular-nums;}
+  .dir-label .arrow{font-size:clamp(17px,5vw,21px); line-height:1; font-weight:800;}
+  .dir-label[data-slot="0"]{color:var(--c0);}
+  .dir-label[data-slot="1"]{color:var(--c1);}
+  .dir-label[data-slot="2"]{color:var(--c2);}
+  .dir-label[data-slot="3"]{color:var(--c3);}
+  .dir-label.diag{color:var(--diag-ink);}
+  .dir-label.diag .num{font-size:clamp(21px,6.5vw,27px);}
+  .dir-label.diag .arrow{font-size:clamp(15px,4.5vw,18px);}
+  .dir-label.flash-good{color:var(--good); transform:scale(1.35);}
+  .dir-label.flash-bad{color:var(--bad); transform:scale(1.2);}
+  .dir-label.hint{transform:scale(1.15); text-shadow:0 0 14px color-mix(in srgb, var(--accent) 65%, transparent);}
+  #finger{
+    position:absolute; left:50%; top:50%; z-index:6; pointer-events:none;
+    font-size:clamp(40px,12vw,52px); line-height:1; display:none;
+    --fx:0; --fy:-1; --dist:clamp(58px,19vw,82px);
+    filter:drop-shadow(0 3px 4px rgba(0,0,0,.3));
+  }
+  #finger.show{display:block; animation:finger-move 1.25s ease-in-out infinite;}
+  @keyframes finger-move{
+    0%{opacity:0; transform:translate(-50%,-50%);}
+    15%{opacity:1; transform:translate(-50%,-50%);}
+    55%{opacity:1; transform:translate(calc(-50% + var(--fx)*var(--dist)), calc(-50% + var(--fy)*var(--dist)));}
+    72%,100%{opacity:0; transform:translate(calc(-50% + var(--fx)*var(--dist)*1.15), calc(-50% + var(--fy)*var(--dist)*1.15));}
+  }
+  .center{
+    background:var(--center); color:var(--center-ink); border-radius:24px;
+    display:flex; align-items:center; justify-content:center; position:relative; z-index:2;
+    box-shadow:var(--shadow); will-change:transform;
+  }
+  .center .num{font-size:clamp(48px,16vw,72px); font-weight:900; font-variant-numeric:tabular-nums; line-height:1;}
+  .center.shake{animation:shake .32s ease;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)} 20%{transform:translateX(-7px)}
+    40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(3px)}
+  }
+  .pop{
+    position:absolute; left:50%; top:50%; z-index:5; pointer-events:none;
+    font-size:30px; font-weight:900; color:var(--good);
+    transform:translate(-50%,-50%); opacity:0; text-shadow:0 2px 0 var(--panel);
+  }
+  .pop.show{animation:pop .55s ease-out;}
+  .pop.bad{color:var(--bad);}
+  @keyframes pop{
+    0%{opacity:0; transform:translate(-50%,-38%) scale(.7);}
+    25%{opacity:1; transform:translate(-50%,-62%) scale(1.12);}
+    100%{opacity:0; transform:translate(-50%,-105%) scale(1);}
+  }
+  #levelup{
+    position:absolute; left:50%; top:4%; z-index:8; pointer-events:none;
+    color:var(--accent); font-size:clamp(26px,7.5vw,34px); font-weight:900;
+    white-space:nowrap; letter-spacing:.04em;
+    text-shadow:0 2px 0 var(--bg), 0 0 12px var(--bg), 0 0 12px var(--bg);
+    opacity:0; transform:translate(-50%,0) scale(.7);
+  }
+  #levelup.show{animation:levelup 1.2s ease-out;}
+  @keyframes levelup{
+    0%{opacity:0; transform:translate(-50%,6px) scale(.7);}
+    18%{opacity:1; transform:translate(-50%,0) scale(1.12);}
+    32%{opacity:1; transform:translate(-50%,0) scale(1);}
+    78%{opacity:1; transform:translate(-50%,0) scale(1);}
+    100%{opacity:0; transform:translate(-50%,-8px) scale(1);}
+  }
+  #trail{
+    min-height:30px; margin-top:12px; text-align:center; font-size:16px; font-weight:700;
+    color:var(--sub); font-variant-numeric:tabular-nums; word-break:break-all; line-height:1.5;
+  }
+  #trail b{color:var(--ink);}
+  .result{
+    margin-top:14px; background:var(--panel); border:1px solid var(--tile-edge);
+    border-radius:18px; padding:16px; text-align:center; box-shadow:var(--shadow);
+  }
+  .result[hidden]{display:none;}
+  .result .big{font-size:44px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.15;}
+  .result .record{color:var(--good); font-weight:900; font-size:16px;}
+  .result .detail{color:var(--sub); font-weight:700; margin-top:4px;}
+  .difficulty{
+    display:flex; gap:6px; margin-top:14px; background:var(--panel);
+    border:1px solid var(--tile-edge); border-radius:16px; padding:6px; box-shadow:var(--shadow);
+  }
+  .difficulty button{
+    flex:1; min-height:46px; border:none; border-radius:11px; background:transparent;
+    color:var(--sub); font-family:inherit; font-size:16px; font-weight:800; cursor:pointer;
+  }
+  .difficulty button.active{background:var(--accent); color:#fff;}
+  .difficulty button[data-diff="high"].active{background:#9333ea;}
+  .difficulty button:disabled{opacity:.45; cursor:default;}
+  .difficulty button.active:disabled{opacity:.8;}
+  .controls{display:flex; gap:10px; margin-top:10px;}
+  .btn{
+    flex:1; min-height:52px; border:none; border-radius:16px; cursor:pointer;
+    font-family:inherit; font-size:18px; font-weight:800; padding:10px 12px;
+  }
+  .btn.primary{background:var(--accent); color:#fff; box-shadow:var(--shadow);}
+  .btn.primary:active{transform:scale(.98);}
+  .btn.ghost{flex:0 0 auto; background:var(--panel); color:var(--ink);
+    border:1px solid var(--tile-edge); font-size:15px;}
+  .btn[hidden]{display:none;}
+  .best{text-align:center; color:var(--sub); font-size:14px; font-weight:700; margin-top:12px;}
+  .note{text-align:center; color:var(--sub); font-size:12.5px; margin-top:6px; line-height:1.6;}
+  @media (prefers-reduced-motion: reduce){
+    .center.shake,.pop.show,#time-penalty.show{animation:none;}
+    #time-penalty.show{opacity:1;}
+    #levelup.show{animation:none; opacity:1; transform:translate(-50%,0) scale(1);}
+    .dir-label{transition:none;}
+    #finger.show{animation:none; opacity:1;
+      transform:translate(calc(-50% + var(--fx)*var(--dist)*.55), calc(-50% + var(--fy)*var(--dist)*.55));}
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="hud" aria-label="記録">
+    <div class="cell"><div class="label">クリア</div><div class="value" id="hud-clear">0<small> / 30</small></div></div>
+    <div class="cell"><div class="label">のこり時間</div><div class="value" id="hud-time">10.0<small>s</small></div></div>
+    <div class="cell"><div class="label">ミス</div><div class="value" id="hud-miss">0<small> 回</small></div></div>
+  </div>
+  <div class="gauge-wrap">
+    <div class="gauge" aria-hidden="true"><div id="gauge-fill"></div></div>
+    <div id="time-penalty" aria-hidden="true">-3s</div>
+  </div>
+
+  <div id="message" aria-live="polite"></div>
+
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+    <div class="pop" id="pop" aria-hidden="true"></div>
+    <div id="levelup" aria-live="polite"></div>
+    <div id="finger" aria-hidden="true"><span>👆</span></div>
+  </div>
+
+  <div id="trail" aria-hidden="true"></div>
+
+  <div class="result" id="result" hidden>
+    <div id="result-title">ゲームオーバー</div>
+    <div class="big" id="result-big">0問クリア</div>
+    <div class="record" id="result-record" hidden>最高クリア数更新！</div>
+    <div class="detail" id="result-detail"></div>
+  </div>
+
+  <div class="difficulty" role="group" aria-label="難易度">
+    <button type="button" data-diff="normal" class="active" aria-pressed="true">通常</button>
+    <button type="button" data-diff="high" aria-pressed="false">高難易度</button>
+  </div>
+  <div class="controls">
+    <button class="btn primary" id="start-btn">スタート</button>
+    <button class="btn ghost" id="howto-btn">あそびかた</button>
+  </div>
+  <div class="best" id="best"></div>
+  <p class="note" id="note"></p>
+</main>
+
+<script>
+"use strict";
+/* GEN-START ===== 調整用定数と出題生成（DOMに依存しない） ===== */
+var TIME_LIMIT_MS = 10000;       /* 制限時間（初期値＝上限） */
+var PRIME_TIME_BONUS_MS = 1000;  /* 素数で割ったときの回復 */
+var DIAG_TIME_BONUS_MS = 3000;   /* 合成数（斜め）で割ったときの回復 */
+var MISS_PENALTY_MS = 3000;      /* ミスしたときの減算 */
+var TARGET_CLEAR = 30;           /* この問数をクリアしたらゲームクリア */
+var RECENT_QUESTION_COUNT = 10;  /* 直近の出題を覚えておく最大問数 */
+var FOUR_DIGIT_MIN = 1000;
+
+/* 難易度ごとの素数（上・右・下・左の順）と出題段階。
+   段階はクリア数で上がり、変わるたびに「レベルアップ！」を表示する。
+   factorCounts … 素因数の個数（配列から等確率で選ぶ。重複で割合を調整）
+   minValue     … 出題する数の下限
+   maxValue     … 出題する数の上限
+   fourDigitRate… 4桁（1000以上）を必須にする確率（外れても自然に出ることはある）
+   requireRate  … requireIndices の素数を少なくとも1つ含むことを必須にする確率
+   primeWeights … 4つの素数の出やすさ（序盤は小さい素数が多め、後半は均等〜大きい素数寄り）
+   spread       … 組み合わせの偏り（1で「素数を重み付きで引く」分布、小さいほど均等）
+   recentWindow … 直近この問数と同じ数字は出さない（候補が少ない段階は短め）
+   minDistinct  … 素数の種類数の下限（省略時は2）
+   requireDiag  … 斜めで割れる組み合わせを必須にするか（省略時は必須）
+   高難易度は最初2桁だけから始め、5問ごとに上限と素因数の個数を上げていく。
+   2桁で斜め必須にすると候補が15,33,35,77しかないため、最初の段階だけ
+   斜め必須と種類数の下限を緩めて、21,25,49,55なども出るようにする。
+   終盤は素因数5個に4個も混ぜて候補の種類を増やす（5個だけだと27種類、4個は25種類）。 */
+var DIFFICULTIES = {
+  normal: {
+    label: "通常",
+    primes: [2, 3, 5, 7],
+    note: "制限時間は10秒。素数で割ると+1秒、斜めで割ると+3秒回復。ミスは-3秒。<br>" +
+          "30問クリアでゲームクリア。最初の20問は999以下、最後の10問は2000以下だよ。",
+    stages: [
+      { minCleared:0,  factorCounts:[3],         minValue:0,   maxValue:999,  fourDigitRate:0,   requireRate:0,    requireIndices:[3], primeWeights:[4,3,2,1], spread:1,    recentWindow:3 },
+      { minCleared:5,  factorCounts:[4],         minValue:0,   maxValue:999,  fourDigitRate:0,   requireRate:0.15, requireIndices:[3], primeWeights:[4,3,2,1], spread:1,    recentWindow:5 },
+      { minCleared:10, factorCounts:[5,5,5,6],   minValue:100, maxValue:999,  fourDigitRate:0,   requireRate:0.35, requireIndices:[3], primeWeights:[3,3,2,2], spread:0.5,  recentWindow:8 },
+      { minCleared:15, factorCounts:[6,6,6,6,7], minValue:100, maxValue:999,  fourDigitRate:0,   requireRate:0.4,  requireIndices:[3], primeWeights:[3,2,2,2], spread:0.35, recentWindow:8 },
+      { minCleared:20, factorCounts:[6,6,7,7],   minValue:100, maxValue:2000, fourDigitRate:0.4, requireRate:0.6,  requireIndices:[3], primeWeights:[3,2,2,2], spread:0.35, recentWindow:10 },
+      { minCleared:25, factorCounts:[7,7,6,6],   minValue:100, maxValue:2000, fourDigitRate:0.5, requireRate:0.7,  requireIndices:[3], primeWeights:[3,2,2,2], spread:0.3,  recentWindow:10 }
+    ]
+  },
+  high: {
+    label: "高難易度",
+    /* 通常と同じ配置で、2の位置（上）だけを11に置き換える */
+    primes: [11, 3, 5, 7],
+    note: "素数は上11・右3・下5・左7。斜めは33,15,35,77で割れるよ。<br>" +
+          "最初は2桁から始まって、徐々に大きくなっていくよ。<br>" +
+          "制限時間は10秒。素数で割ると+1秒、斜めで割ると+3秒回復。ミスは-3秒。<br>" +
+          "30問クリアでゲームクリア。斜めを使わないと時間が足りなくなるよ。",
+    /* primeWeights と requireIndices は上11・右3・下5・左7の順。
+       必須素数は7か11、出やすさの分布は配置変更前と同じに保つ */
+    stages: [
+      { minCleared:0,  factorCounts:[2,2,2,3], minValue:10,  maxValue:99,   fourDigitRate:0,    requireRate:0,    requireIndices:[0,3], primeWeights:[2,3,3,2], spread:1,    recentWindow:4, minDistinct:1, requireDiag:false },
+      { minCleared:5,  factorCounts:[3,3,3,2], minValue:21,  maxValue:600,  fourDigitRate:0,    requireRate:0.4,  requireIndices:[0,3], primeWeights:[2,3,3,2], spread:0.85, recentWindow:5 },
+      { minCleared:10, factorCounts:[3,4,4],   minValue:100, maxValue:2000, fourDigitRate:0,    requireRate:0.65, requireIndices:[0,3], primeWeights:[2,3,2,2], spread:0.6,  recentWindow:6 },
+      { minCleared:15, factorCounts:[4,4,4,5], minValue:100, maxValue:3500, fourDigitRate:0.1,  requireRate:0.75, requireIndices:[0,3], primeWeights:[2,2,2,2], spread:0.45, recentWindow:6 },
+      { minCleared:20, factorCounts:[5,5,4],   minValue:100, maxValue:9999, fourDigitRate:0.6,  requireRate:0.85, requireIndices:[0,3], primeWeights:[3,2,2,3], spread:0.3,  recentWindow:6 },
+      { minCleared:25, factorCounts:[5,5,5,4], minValue:100, maxValue:9999, fourDigitRate:0.75, requireRate:0.9,  requireIndices:[0,3], primeWeights:[3,1,2,3], spread:0.25, recentWindow:6 }
+    ]
+  }
+};
+
+/* 斜めで割れる隣り合う素数の組（上・右・下・左の添字） */
+var DIAG_PAIRS = [[0,1],[1,2],[2,3],[3,0]];
+function stageFor(diffKey, cleared){
+  var stages = DIFFICULTIES[diffKey].stages;
+  var stage = stages[0];
+  stages.forEach(function(s){ if(cleared >= s.minCleared) stage = s; });
+  return stage;
+}
+function factorial(n){ var r = 1; for(var i = 2; i <= n; i++) r *= i; return r; }
+
+/* 出題生成: 指数の組み合わせをすべて列挙し、条件を満たすものから重み付きで選ぶ。
+   原則として「斜めで割れる組み合わせ（隣り合う素数のペア）」を1つ以上含み、
+   素数の種類は2つ以上（高難易度の最初の段階だけ例外。上の段階表の注記参照）。
+   条件を満たす候補が無ければ、
+   直近重複 → 4桁/必須素数 → 下限 の順に条件を緩める（上限は緩めない）。 */
+function generateQuestion(diffKey, cleared, recentValues){
+  var diff = DIFFICULTIES[diffKey];
+  var primes = diff.primes;
+  var stage = stageFor(diffKey, cleared);
+  var recent = recentValues.slice(-stage.recentWindow);
+  var factorCount = stage.factorCounts[Math.floor(Math.random() * stage.factorCounts.length)];
+  /* 選んだ素因数の個数で候補が無ければ、条件を緩める前に他の個数も試す
+     （高難易度の最初の段階など、候補が少ないところで重複を避けるため） */
+  var factorCountOptions = [factorCount];
+  stage.factorCounts.forEach(function(fc){
+    if(factorCountOptions.indexOf(fc) === -1) factorCountOptions.push(fc);
+  });
+  var requireFourDigit = Math.random() < stage.fourDigitRate;
+  var requirePrime = Math.random() < stage.requireRate;
+  for(var relax = 0; relax < 4; relax++){
+    var candidates = [], totalWeight = 0;
+    for(var o = 0; o < factorCountOptions.length && !candidates.length; o++){
+      factorCount = factorCountOptions[o];
+      for(var a = 0; a <= factorCount; a++)
+      for(var b = 0; b <= factorCount - a; b++)
+      for(var c = 0; c <= factorCount - a - b; c++){
+        var exps = [a, b, c, factorCount - a - b - c];
+        var v = 1, distinct = 0;
+        for(var i = 0; i < 4; i++){
+          v *= Math.pow(primes[i], exps[i]);
+          if(exps[i] > 0) distinct++;
+        }
+        if(v > stage.maxValue || distinct < (stage.minDistinct || 2)) continue;
+        if(relax < 3 && v < stage.minValue) continue;
+        var hasDiag = DIAG_PAIRS.some(function(pair){
+          return exps[pair[0]] > 0 && exps[pair[1]] > 0;
+        });
+        if(stage.requireDiag !== false && !hasDiag) continue;
+        if(relax < 2 && requireFourDigit && v < FOUR_DIGIT_MIN) continue;
+        if(relax < 2 && requirePrime &&
+           !stage.requireIndices.some(function(idx){ return exps[idx] > 0; })) continue;
+        if(relax < 1 && recent.indexOf(v) !== -1) continue;
+        var weight = Math.pow(factorial(factorCount), stage.spread);
+        for(var j = 0; j < 4; j++){
+          weight = weight / Math.pow(factorial(exps[j]), stage.spread)
+                 * Math.pow(stage.primeWeights[j], exps[j]);
+        }
+        candidates.push({ value:v, weight:weight });
+        totalWeight += weight;
+      }
+    }
+    if(!candidates.length) continue;
+    var r = Math.random() * totalWeight;
+    for(var k = 0; k < candidates.length; k++){
+      r -= candidates[k].weight;
+      if(r <= 0) return { value:candidates[k].value, factorCount:factorCount };
+    }
+    return { value:candidates[candidates.length - 1].value, factorCount:factorCount };
+  }
+  return { value:primes[0] * primes[1] * primes[2], factorCount:3 }; /* 保険 */
+}
+/* GEN-END */
+
+/* 配置: 上・右・下・左に素数を固定。斜めは隣り合う2つの積。 */
+var POSITIONS = [
+  { key:"nw", dx:-1, dy:-1, arrow:"↖", pair:[3,0] },
+  { key:"n",  dx: 0, dy:-1, arrow:"↑", primeIndex:0 },
+  { key:"ne", dx: 1, dy:-1, arrow:"↗", pair:[0,1] },
+  { key:"w",  dx:-1, dy: 0, arrow:"←", primeIndex:3 },
+  null,
+  { key:"e",  dx: 1, dy: 0, arrow:"→", primeIndex:1 },
+  { key:"sw", dx:-1, dy: 1, arrow:"↙", pair:[2,3] },
+  { key:"s",  dx: 0, dy: 1, arrow:"↓", primeIndex:2 },
+  { key:"se", dx: 1, dy: 1, arrow:"↘", pair:[1,2] }
+];
+var FLICK_MIN_PX = 24; /* フリックと判定する最小距離 */
+
+/* ===== 状態 ===== */
+var mode = "ready"; /* tutorial | ready | playing | finished */
+var difficulty = "normal";
+var value = null;
+var clearedCount = 0, misses = 0;
+var endAt = 0, timerId = null;
+var trailParts = [];
+var recentQuestions = []; /* 直近の出題（重複回避用） */
+
+/* チュートリアル: 通常の素数で、まず上下左右、次に斜め */
+var TUTORIAL = [
+  { value:12, steps:[
+    { dir:"n", text:"真ん中の数を割っていくよ。<br>12は2で割れるよ。" },
+    { dir:"e", text:"6になったね。6は3で割れるよ。" },
+    { dir:"n", text:"あと2だけだよ。" }
+  ]},
+  { value:84, steps:[
+    { dir:"ne", text:"斜めは隣り合う2つの積で割れるよ。<br>84は6（2×3）でも割れるよ。" },
+    { dir:"nw", text:"14になったね。14（7×2）で一気に割れるよ。" }
+  ]}
+];
+var tutStage = 0, tutStep = 0, tutTimer = null, tutLocked = false;
+
+/* ===== DOM ===== */
+var boardEl = document.getElementById("board");
+var messageEl = document.getElementById("message");
+var trailEl = document.getElementById("trail");
+var popEl = document.getElementById("pop");
+var startBtn = document.getElementById("start-btn");
+var howtoBtn = document.getElementById("howto-btn");
+var resultEl = document.getElementById("result");
+var noteEl = document.getElementById("note");
+var diffBtns = Array.prototype.slice.call(document.querySelectorAll(".difficulty button"));
+var tileByKey = {};
+var DIR_BY_KEY = {};
+var centerEl, centerNumEl;
+
+function buildBoard(primes){
+  boardEl.innerHTML = "";
+  tileByKey = {};
+  DIR_BY_KEY = {};
+  POSITIONS.forEach(function(pos){
+    if(!pos){
+      centerEl = document.createElement("div");
+      centerEl.className = "center";
+      centerEl.setAttribute("aria-live","polite");
+      centerNumEl = document.createElement("span");
+      centerNumEl.className = "num";
+      centerEl.appendChild(centerNumEl);
+      boardEl.appendChild(centerEl);
+      return;
+    }
+    var d = { key:pos.key, dx:pos.dx, dy:pos.dy, arrow:pos.arrow };
+    if(pos.primeIndex !== undefined){
+      d.prime = primes[pos.primeIndex];
+      d.divisor = d.prime;
+      d.slot = pos.primeIndex;
+    }else{
+      d.prime = null;
+      d.divisor = primes[pos.pair[0]] * primes[pos.pair[1]];
+    }
+    DIR_BY_KEY[d.key] = d;
+    var b = document.createElement("div");
+    b.className = "dir-label" + (d.prime ? "" : " diag");
+    if(d.prime) b.setAttribute("data-slot", d.slot);
+    b.setAttribute("aria-hidden", "true");
+    b.innerHTML = '<span class="arrow">' + d.arrow + '</span><span class="num">' + d.divisor + "</span>";
+    tileByKey[d.key] = b;
+    boardEl.appendChild(b);
+  });
+  setValue(value);
+}
+
+function setMessage(html){
+  messageEl.innerHTML = html;
+  messageEl.style.display = html ? "" : "none";
+}
+var fingerEl = document.getElementById("finger");
+function showFinger(d){
+  /* 👆は常に上向きのまま、フリックする向きへ平行移動する */
+  fingerEl.style.setProperty("--fx", d.dx);
+  fingerEl.style.setProperty("--fy", d.dy);
+  fingerEl.classList.remove("show"); void fingerEl.offsetWidth;
+  fingerEl.classList.add("show");
+}
+function hideFinger(){ fingerEl.classList.remove("show"); }
+function setValue(v){
+  value = v;
+  if(!centerNumEl) return;
+  centerNumEl.textContent = (v === null ? "?" : v);
+  var len = String(v === null ? "?" : v).length;
+  centerNumEl.style.fontSize = len >= 4 ? "clamp(30px,10vw,46px)" : "";
+}
+function renderTrail(){
+  trailEl.innerHTML = trailParts.length ? trailParts.join(" ") : "&nbsp;";
+}
+function remainingMs(){
+  if(mode === "finished") return 0;
+  if(mode !== "playing") return TIME_LIMIT_MS;
+  return Math.max(0, endAt - Date.now());
+}
+function renderHud(){
+  document.getElementById("hud-clear").innerHTML =
+    clearedCount + "<small> / " + TARGET_CLEAR + "</small>";
+  document.getElementById("hud-miss").innerHTML = misses + "<small> 回</small>";
+  var rem = remainingMs();
+  document.getElementById("hud-time").innerHTML =
+    (rem / 1000).toFixed(1) + "<small>s</small>";
+  var fill = document.getElementById("gauge-fill");
+  fill.style.width = (rem / TIME_LIMIT_MS * 100) + "%";
+  fill.classList.toggle("low", mode === "playing" && rem < 3000);
+}
+function tickTimer(){
+  if(mode !== "playing") return;
+  if(remainingMs() <= 0){ finishGame(false); return; }
+  renderHud();
+}
+function addTime(ms){
+  var rem = Math.min(TIME_LIMIT_MS, remainingMs() + ms);
+  endAt = Date.now() + rem;
+}
+function showPop(text, bad){
+  popEl.textContent = text;
+  popEl.className = "pop" + (bad ? " bad" : "");
+  void popEl.offsetWidth;
+  popEl.classList.add("show");
+}
+var levelupEl = document.getElementById("levelup");
+var levelupTimer = null;
+function showLevelUp(){
+  levelupEl.textContent = "レベルアップ！";
+  levelupEl.classList.remove("show"); void levelupEl.offsetWidth;
+  levelupEl.classList.add("show");
+  clearTimeout(levelupTimer);
+  levelupTimer = setTimeout(function(){ levelupEl.classList.remove("show"); }, 1250);
+}
+function hideLevelUp(){
+  clearTimeout(levelupTimer);
+  levelupEl.classList.remove("show");
+}
+var penaltyEl = document.getElementById("time-penalty");
+function showPenalty(){
+  penaltyEl.textContent = "-" + (MISS_PENALTY_MS / 1000) + "s";
+  penaltyEl.classList.remove("show"); void penaltyEl.offsetWidth;
+  penaltyEl.classList.add("show");
+}
+function flashTile(d, good){
+  var t = tileByKey[d.key];
+  t.classList.add(good ? "flash-good" : "flash-bad");
+  setTimeout(function(){ t.classList.remove("flash-good","flash-bad"); }, 260);
+}
+function clearHints(){
+  Object.keys(tileByKey).forEach(function(k){ tileByKey[k].classList.remove("hint"); });
+}
+function updateControls(){
+  var locked = (mode === "playing" || mode === "tutorial");
+  diffBtns.forEach(function(b){ b.disabled = locked; });
+}
+
+/* ===== 難易度 ===== */
+function setDifficulty(key){
+  if(mode === "playing" || mode === "tutorial") return;
+  difficulty = key;
+  diffBtns.forEach(function(b){
+    var active = b.getAttribute("data-diff") === key;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  buildBoard(DIFFICULTIES[key].primes);
+  noteEl.innerHTML = DIFFICULTIES[key].note;
+  mode = "ready";
+  clearedCount = 0; misses = 0;
+  resultEl.hidden = true;
+  startBtn.textContent = "スタート";
+  setValue(null);
+  trailParts = []; renderTrail();
+  setMessage("");
+  renderHud();
+  renderBest();
+  updateControls();
+}
+diffBtns.forEach(function(b){
+  b.addEventListener("click", function(){ setDifficulty(b.getAttribute("data-diff")); });
+});
+
+/* ===== 割る処理 ===== */
+function tryDivide(d){
+  if(mode === "tutorial") return tutorialDivide(d);
+  if(mode !== "playing") return;
+  if(value % d.divisor !== 0){
+    misses++;
+    flashTile(d, false);
+    centerEl.classList.remove("shake"); void centerEl.offsetWidth;
+    centerEl.classList.add("shake");
+    endAt -= MISS_PENALTY_MS;
+    showPenalty();
+    if(remainingMs() <= 0){ finishGame(false); return; }
+    renderHud();
+    return;
+  }
+  flashTile(d, true);
+  nudgeCenter(d);
+  var bonusMs = d.prime ? PRIME_TIME_BONUS_MS : DIAG_TIME_BONUS_MS;
+  addTime(bonusMs);
+  showPop("+" + (bonusMs / 1000) + "s", false);
+  var next = value / d.divisor;
+  trailParts.push("÷" + d.divisor + " → <b>" + next + "</b>");
+  setValue(next);
+  renderTrail();
+  if(next === 1){
+    clearedCount++;
+    if(clearedCount >= TARGET_CLEAR){
+      finishGame(true);
+      return;
+    }
+    if(stageFor(difficulty, clearedCount).minCleared !==
+       stageFor(difficulty, clearedCount - 1).minCleared){
+      showLevelUp();
+    }
+    nextQuestion();
+  }
+  renderHud();
+}
+function nudgeCenter(d){
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  centerEl.animate([
+    { transform:"translate(0,0) scale(1)" },
+    { transform:"translate(" + d.dx*16 + "px," + d.dy*16 + "px) scale(.96)", offset:.45 },
+    { transform:"translate(0,0) scale(1)" }
+  ], { duration:240, easing:"ease-out" });
+}
+
+/* ===== ゲーム進行 ===== */
+function startGame(){
+  mode = "playing";
+  clearedCount = 0; misses = 0;
+  recentQuestions = [];
+  resultEl.hidden = true;
+  startBtn.textContent = "最初から";
+  clearHints();
+  hideFinger();
+  hideLevelUp();
+  buildBoard(DIFFICULTIES[difficulty].primes);
+  setMessage("");
+  endAt = Date.now() + TIME_LIMIT_MS;
+  clearInterval(timerId);
+  timerId = setInterval(tickTimer, 50);
+  nextQuestion();
+  renderHud();
+  updateControls();
+}
+/* 「最初から」「もう一度」は即再開せず、スタート前画面に戻る。
+   難易度は直前に遊んでいたものを選んだままにする。 */
+function backToReady(){
+  clearInterval(timerId);
+  mode = "ready";
+  clearedCount = 0; misses = 0;
+  endAt = Date.now() + TIME_LIMIT_MS; /* のこり時間を初期値（10秒）に戻す */
+  resultEl.hidden = true;
+  clearHints();
+  hideFinger();
+  hideLevelUp();
+  buildBoard(DIFFICULTIES[difficulty].primes);
+  setValue(null);
+  trailParts = []; renderTrail();
+  setMessage("");
+  startBtn.textContent = "スタート";
+  renderHud();
+  renderBest();
+  updateControls();
+}
+function nextQuestion(){
+  var q = generateQuestion(difficulty, clearedCount, recentQuestions);
+  recentQuestions.push(q.value);
+  if(recentQuestions.length > RECENT_QUESTION_COUNT) recentQuestions.shift();
+  setValue(q.value);
+  trailParts = ["<b>" + q.value + "</b>"];
+  renderTrail();
+}
+function finishGame(allCleared){
+  var rem = allCleared ? remainingMs() : 0;
+  mode = "finished";
+  clearInterval(timerId);
+  hideFinger();
+  setMessage("");
+  document.getElementById("result-title").textContent =
+    allCleared ? DIFFICULTIES[difficulty].label + " ゲームクリア！" : "ゲームオーバー";
+  document.getElementById("result-big").textContent = clearedCount + "問クリア";
+  document.getElementById("result-detail").textContent = allCleared
+    ? "ミス " + misses + "回・のこり時間 " + (rem / 1000).toFixed(1) + "秒"
+    : "ミス " + misses + "回";
+  var best = loadBest(difficulty);
+  var isRecord = clearedCount > 0 && (best === null || clearedCount > best);
+  if(best === null || clearedCount > best) saveBest(difficulty, clearedCount);
+  document.getElementById("result-record").hidden = !isRecord;
+  resultEl.hidden = false;
+  startBtn.textContent = "もう一度";
+  renderHud();
+  renderBest();
+  updateControls();
+}
+
+/* ===== 最高クリア数（難易度ごと） ===== */
+var BEST_KEYS = {
+  normal: "prime-factor-game-best-clear-normal",
+  high: "prime-factor-game-best-clear-high"
+};
+var TUT_KEY = "prime-factor-game-tutorial-done";
+function loadBest(key){
+  try{
+    var v = localStorage.getItem(BEST_KEYS[key]);
+    if(v === null) return null;
+    v = Number(v);
+    return (v >= 0 && isFinite(v)) ? v : null;
+  }catch(e){ return null; }
+}
+function saveBest(key, v){
+  try{ localStorage.setItem(BEST_KEYS[key], String(Math.round(v))); }catch(e){}
+}
+function renderBest(){
+  function fmt(key){
+    var best = loadBest(key);
+    return DIFFICULTIES[key].label + " " + (best === null ? "—" : best + "問");
+  }
+  document.getElementById("best").textContent =
+    "最高クリア数　" + fmt("normal") + " ／ " + fmt("high");
+}
+
+/* ===== チュートリアル（通常の素数で教える） ===== */
+function startTutorial(){
+  mode = "tutorial";
+  tutStage = 0; tutStep = 0; tutLocked = false;
+  clearTimeout(tutTimer);
+  clearInterval(timerId);
+  clearedCount = 0; misses = 0;
+  buildBoard(DIFFICULTIES.normal.primes);
+  renderHud();
+  resultEl.hidden = true;
+  startBtn.textContent = "チュートリアルをとばす";
+  updateControls();
+  showTutorialStep();
+  window.scrollTo({ top:0, behavior:"smooth" });
+}
+function showTutorialStep(){
+  if(mode !== "tutorial") return;
+  tutLocked = false;
+  var stage = TUTORIAL[tutStage];
+  if(tutStep === 0){
+    setValue(stage.value);
+    trailParts = ["<b>" + stage.value + "</b>"];
+    renderTrail();
+  }
+  setMessage(stage.steps[tutStep].text);
+  clearHints();
+  tileByKey[stage.steps[tutStep].dir].classList.add("hint");
+  showFinger(DIR_BY_KEY[stage.steps[tutStep].dir]);
+}
+function tutorialDivide(d){
+  if(tutLocked) return;
+  clearTimeout(tutTimer);
+  var stage = TUTORIAL[tutStage];
+  var step = stage.steps[tutStep];
+  if(d.key !== step.dir){
+    flashTile(d, false);
+    centerEl.classList.remove("shake"); void centerEl.offsetWidth;
+    centerEl.classList.add("shake");
+    setMessage(step.text + '<span class="sub">指の動く向きへフリックしてみてね。</span>');
+    return;
+  }
+  flashTile(d, true);
+  hideFinger();
+  showPop("÷" + d.divisor, false);
+  nudgeCenter(d);
+  trailParts.push("÷" + d.divisor + " → <b>" + (value / d.divisor) + "</b>");
+  setValue(value / d.divisor);
+  renderTrail();
+  tutStep++;
+  if(tutStep < stage.steps.length){
+    tutTimer = setTimeout(showTutorialStep, 320);
+  }else if(tutStage + 1 < TUTORIAL.length){
+    tutStage++; tutStep = 0; tutLocked = true;
+    setMessage("1になったね。次は斜めだよ。");
+    clearHints();
+    tutTimer = setTimeout(showTutorialStep, 650);
+  }else{
+    finishTutorial();
+  }
+}
+function finishTutorial(){
+  clearTimeout(tutTimer);
+  try{ localStorage.setItem(TUT_KEY, "1"); }catch(e){}
+  mode = "ready";
+  clearHints();
+  hideFinger();
+  buildBoard(DIFFICULTIES[difficulty].primes);
+  setValue(null);
+  trailParts = []; renderTrail();
+  setMessage("本番は時間制限つき。30問クリアでゲームクリアだよ。");
+  startBtn.textContent = "スタート";
+  renderHud();
+  updateControls();
+}
+
+/* ===== フリック判定（8方向） ===== */
+var pointerStart = null;
+boardEl.addEventListener("pointerdown", function(e){
+  pointerStart = { x:e.clientX, y:e.clientY, id:e.pointerId };
+});
+boardEl.addEventListener("pointermove", function(e){
+  if(!pointerStart || e.pointerId !== pointerStart.id) return;
+  var dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y;
+  var cap = 26, len = Math.hypot(dx, dy);
+  if(len > cap){ dx = dx / len * cap; dy = dy / len * cap; }
+  centerEl.style.transform = "translate(" + dx*0.55 + "px," + dy*0.55 + "px)";
+});
+function endPointer(e, cancelled){
+  if(!pointerStart || e.pointerId !== pointerStart.id) return;
+  var dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y;
+  pointerStart = null;
+  centerEl.style.transform = "";
+  if(cancelled) return;
+  if(Math.hypot(dx, dy) < FLICK_MIN_PX) return; /* タップでは何も起きない */
+  var sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+  var map = { "0":"e", "1":"se", "2":"s", "3":"sw", "4":"w",
+              "-1":"ne", "-2":"n", "-3":"nw", "-4":"w" };
+  var dir = DIR_BY_KEY[map[String(sector)]];
+  if(dir){
+    tryDivide(dir);
+  }
+}
+boardEl.addEventListener("pointerup", function(e){ endPointer(e, false); });
+boardEl.addEventListener("pointercancel", function(e){ endPointer(e, true); });
+
+/* キーボード（矢印＝上下左右、Q/E/Z/C＝斜め） */
+document.addEventListener("keydown", function(e){
+  var map = { ArrowUp:"n", ArrowRight:"e", ArrowDown:"s", ArrowLeft:"w",
+              q:"nw", e:"ne", z:"sw", c:"se" };
+  var key = map[e.key] || map[e.key.toLowerCase()];
+  if(key){ e.preventDefault(); tryDivide(DIR_BY_KEY[key]); }
+});
+
+startBtn.addEventListener("click", function(){
+  if(mode === "tutorial"){ finishTutorial(); return; }
+  if(mode === "playing" || mode === "finished"){ backToReady(); return; }
+  startGame();
+});
+howtoBtn.addEventListener("click", startTutorial);
+
+/* ===== 初期表示 ===== */
+setDifficulty("normal");
+var tutorialDone = false;
+try{
+  tutorialDone = localStorage.getItem(TUT_KEY) === "1" ||
+    loadBest("normal") !== null || loadBest("high") !== null ||
+    localStorage.getItem("prime-factor-game-best-score") !== null ||
+    localStorage.getItem("prime-factor-game-best-ms") !== null;
+}catch(e){}
+if(tutorialDone){
+  mode = "ready";
+  setValue(null);
+  setMessage("");
+  renderTrail(); renderHud(); updateControls();
+}else{
+  startTutorial();
+}
+</script>
+</body>
+</html>
