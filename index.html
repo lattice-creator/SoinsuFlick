@@ -534,11 +534,20 @@ function addTime(ms){
   var rem = Math.min(TIME_LIMIT_MS, remainingMs() + ms);
   endAt = Date.now() + rem;
 }
+var popTimer = null;
+function hidePop(){
+  clearTimeout(popTimer);
+  popEl.classList.remove("show");
+}
 function showPop(text, bad){
   popEl.textContent = text;
   popEl.className = "pop" + (bad ? " bad" : "");
   void popEl.offsetWidth;
   popEl.classList.add("show");
+  /* show を付けっぱなしにしない（残すと、非表示→再表示でアニメーションが
+     再生され、関係ないタイミングで表示が蘇る） */
+  clearTimeout(popTimer);
+  popTimer = setTimeout(hidePop, 600);
 }
 var levelupEl = document.getElementById("levelup");
 var levelupTimer = null;
@@ -554,10 +563,20 @@ function hideLevelUp(){
   levelupEl.classList.remove("show");
 }
 var penaltyEl = document.getElementById("time-penalty");
+var penaltyTimer = null;
+function hidePenalty(){
+  clearTimeout(penaltyTimer);
+  penaltyEl.classList.remove("show");
+}
 function showPenalty(){
   penaltyEl.textContent = "-" + (MISS_PENALTY_MS / 1000) + "s";
   penaltyEl.classList.remove("show"); void penaltyEl.offsetWidth;
   penaltyEl.classList.add("show");
+  /* show を付けっぱなしにしない。ホームで HUD が非表示になり、
+     「ゲームスタート」で再表示されるとアニメーションが最初から再生され、
+     ミスしていないのに -3s が出てしまうため、アニメーション後に必ず外す */
+  clearTimeout(penaltyTimer);
+  penaltyTimer = setTimeout(hidePenalty, 850);
 }
 function flashTile(d, good){
   var t = tileByKey[d.key];
@@ -580,6 +599,7 @@ function updateControls(){
 function setDifficulty(key){
   if(mode === "playing" || mode === "tutorial") return;
   difficulty = key;
+  hidePenalty(); hidePop();
   diffNameEl.textContent = DIFFICULTIES[key].label;
   buildBoard(DIFFICULTIES[key].primes);
   mode = "ready";
@@ -660,6 +680,7 @@ function startGame(){
   clearHints();
   hideFinger();
   hideLevelUp();
+  hidePenalty(); hidePop();
   buildBoard(DIFFICULTIES[difficulty].primes);
   setMessage("");
   endAt = Date.now() + TIME_LIMIT_MS;
@@ -682,6 +703,7 @@ function goStandby(){
   clearHints();
   hideFinger();
   hideLevelUp();
+  hidePenalty(); hidePop();
   buildBoard(DIFFICULTIES[difficulty].primes);
   setValue(null);
   trailParts = []; renderTrail();
@@ -756,6 +778,7 @@ function startTutorial(){
   tutStage = 0; tutStep = 0; tutLocked = false;
   clearTimeout(tutTimer);
   clearInterval(timerId);
+  hidePenalty(); hidePop();
   clearedCount = 0; misses = 0;
   buildBoard(DIFFICULTIES.normal.primes);
   renderHud();
