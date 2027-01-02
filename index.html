@@ -146,19 +146,32 @@
   .result .big{font-size:44px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.15;}
   .result .record{color:var(--good); font-weight:900; font-size:16px;}
   .result .detail{color:var(--sub); font-weight:700; margin-top:4px;}
-  .difficulty{
-    display:flex; gap:6px; margin-top:14px; background:var(--panel);
-    border:1px solid var(--tile-edge); border-radius:16px; padding:6px; box-shadow:var(--shadow);
+  [hidden]{display:none !important;}
+  main.home{padding-top:30px;}
+  /* ホーム画面: 盤面プレビューの下に左右切り替えと2つのボタン */
+  .diff-switch{
+    display:flex; align-items:center; justify-content:space-between;
+    width:min(86vw,360px); margin:18px auto 0;
   }
-  .difficulty button{
-    flex:1; min-height:46px; border:none; border-radius:11px; background:transparent;
-    color:var(--sub); font-family:inherit; font-size:16px; font-weight:800; cursor:pointer;
+  .diff-switch button{
+    background:none; border:none; cursor:pointer; padding:10px 16px;
+    color:var(--sub); line-height:0; font-family:inherit;
   }
-  .difficulty button.active{background:var(--accent); color:#fff;}
-  .difficulty button[data-diff="high"].active{background:#9333ea;}
-  .difficulty button:disabled{opacity:.45; cursor:default;}
-  .difficulty button.active:disabled{opacity:.8;}
-  .controls{display:flex; gap:10px; margin-top:10px;}
+  .diff-switch button svg{width:24px; height:40px; display:block;}
+  .diff-switch button:active{transform:scale(.92);}
+  #diff-name{font-size:30px; font-weight:700; letter-spacing:.06em;
+    min-width:5em; text-align:center;}
+  .home-btn{
+    display:block; width:min(74vw,300px); min-height:64px; margin:26px auto 0;
+    border:none; border-radius:6px; cursor:pointer; font-family:inherit;
+    font-size:30px; font-weight:600; letter-spacing:.04em; color:#fff; padding:12px;
+  }
+  /* 色はゲーム中のボタンに合わせる（スタート系＝青、あそびかた＝白地） */
+  .home-btn.start{background:var(--accent); box-shadow:var(--shadow);}
+  .home-btn.howto{background:var(--panel); color:var(--ink);
+    border:1px solid var(--tile-edge); margin-top:22px;}
+  .home-btn:active{transform:scale(.98);}
+  .controls{display:flex; gap:10px; margin-top:14px;}
   .btn{
     flex:1; min-height:52px; border:none; border-radius:16px; cursor:pointer;
     font-family:inherit; font-size:18px; font-weight:800; padding:10px 12px;
@@ -168,8 +181,7 @@
   .btn.ghost{flex:0 0 auto; background:var(--panel); color:var(--ink);
     border:1px solid var(--tile-edge); font-size:15px;}
   .btn[hidden]{display:none;}
-  .best{text-align:center; color:var(--sub); font-size:14px; font-weight:700; margin-top:12px;}
-  .note{text-align:center; color:var(--sub); font-size:12.5px; margin-top:6px; line-height:1.6;}
+  .best{text-align:center; color:var(--sub); font-size:14px; font-weight:700; margin-top:18px;}
   @media (prefers-reduced-motion: reduce){
     .center.shake,.pop.show,#time-penalty.show{animation:none;}
     #time-penalty.show{opacity:1;}
@@ -181,7 +193,8 @@
 </style>
 </head>
 <body>
-<main>
+<main id="app">
+  <div id="hud-wrap">
   <div class="hud" aria-label="記録">
     <div class="cell"><div class="label">クリア</div><div class="value" id="hud-clear">0<small> / 30</small></div></div>
     <div class="cell"><div class="label">のこり時間</div><div class="value" id="hud-time">10.0<small>s</small></div></div>
@@ -190,6 +203,7 @@
   <div class="gauge-wrap">
     <div class="gauge" aria-hidden="true"><div id="gauge-fill"></div></div>
     <div id="time-penalty" aria-hidden="true">-3s</div>
+  </div>
   </div>
 
   <div id="message" aria-live="polite"></div>
@@ -210,16 +224,24 @@
     <div class="detail" id="result-detail"></div>
   </div>
 
-  <div class="difficulty" role="group" aria-label="難易度">
-    <button type="button" data-diff="normal" class="active" aria-pressed="true">通常</button>
-    <button type="button" data-diff="high" aria-pressed="false">高難易度</button>
+  <div id="home-controls">
+    <div class="diff-switch" role="group" aria-label="難易度">
+      <button type="button" id="diff-prev" aria-label="難易度を切り替え">
+        <svg viewBox="0 0 26 42" aria-hidden="true"><polyline points="20,4 6,21 20,38" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div id="diff-name" aria-live="polite">ふつう</div>
+      <button type="button" id="diff-next" aria-label="難易度を切り替え">
+        <svg viewBox="0 0 26 42" aria-hidden="true"><polyline points="6,4 20,21 6,38" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <button type="button" class="home-btn start" id="home-start">ゲームスタート</button>
+    <button type="button" class="home-btn howto" id="home-howto">あそびかた</button>
   </div>
-  <div class="controls">
-    <button class="btn primary" id="start-btn">スタート</button>
-    <button class="btn ghost" id="howto-btn">あそびかた</button>
+  <div class="controls" id="game-controls" hidden>
+    <button class="btn primary" id="start-btn">最初から</button>
+    <button class="btn ghost" id="home-btn">ホーム</button>
   </div>
   <div class="best" id="best"></div>
-  <p class="note" id="note"></p>
 </main>
 
 <script>
@@ -245,16 +267,16 @@ var FOUR_DIGIT_MIN = 1000;
    recentWindow … 直近この問数と同じ数字は出さない（候補が少ない段階は短め）
    minDistinct  … 素数の種類数の下限（省略時は2）
    requireDiag  … 斜めで割れる組み合わせを必須にするか（省略時は必須）
-   高難易度は最初2桁だけから始め、5問ごとに上限と素因数の個数を上げていく。
+   むずかしいは最初2桁だけから始め、5問ごとに上限と素因数の個数を上げていく。
    2桁で斜め必須にすると候補が15,33,35,77しかないため、最初の段階だけ
    斜め必須と種類数の下限を緩めて、21,25,49,55なども出るようにする。
-   終盤は素因数5個に4個も混ぜて候補の種類を増やす（5個だけだと27種類、4個は25種類）。 */
+   終盤は素因数5個に4個も混ぜて候補の種類を増やす（5個だけだと27種類、4個は25種類）。
+   激ムズ（3,7,11,13）は候補がさらに少ないので上限を広めに取り、
+   必須素数は13だけにする（斜め必須の時点で11か13は必ず含まれるため）。 */
 var DIFFICULTIES = {
   normal: {
-    label: "通常",
+    label: "ふつう",
     primes: [2, 3, 5, 7],
-    note: "制限時間は10秒。素数で割ると+1秒、斜めで割ると+3秒回復。ミスは-3秒。<br>" +
-          "30問クリアでゲームクリア。最初の20問は999以下、最後の10問は2000以下だよ。",
     stages: [
       { minCleared:0,  factorCounts:[3],         minValue:0,   maxValue:999,  fourDigitRate:0,   requireRate:0,    requireIndices:[3], primeWeights:[4,3,2,1], spread:1,    recentWindow:3 },
       { minCleared:5,  factorCounts:[4],         minValue:0,   maxValue:999,  fourDigitRate:0,   requireRate:0.15, requireIndices:[3], primeWeights:[4,3,2,1], spread:1,    recentWindow:5 },
@@ -265,13 +287,9 @@ var DIFFICULTIES = {
     ]
   },
   high: {
-    label: "高難易度",
-    /* 通常と同じ配置で、2の位置（上）だけを11に置き換える */
+    label: "むずかしい",
+    /* ふつうと同じ配置で、2の位置（上）だけを11に置き換える */
     primes: [11, 3, 5, 7],
-    note: "素数は上11・右3・下5・左7。斜めは33,15,35,77で割れるよ。<br>" +
-          "最初は2桁から始まって、徐々に大きくなっていくよ。<br>" +
-          "制限時間は10秒。素数で割ると+1秒、斜めで割ると+3秒回復。ミスは-3秒。<br>" +
-          "30問クリアでゲームクリア。斜めを使わないと時間が足りなくなるよ。",
     /* primeWeights と requireIndices は上11・右3・下5・左7の順。
        必須素数は7か11、出やすさの分布は配置変更前と同じに保つ */
     stages: [
@@ -281,6 +299,22 @@ var DIFFICULTIES = {
       { minCleared:15, factorCounts:[4,4,4,5], minValue:100, maxValue:3500, fourDigitRate:0.1,  requireRate:0.75, requireIndices:[0,3], primeWeights:[2,2,2,2], spread:0.45, recentWindow:6 },
       { minCleared:20, factorCounts:[5,5,4],   minValue:100, maxValue:9999, fourDigitRate:0.6,  requireRate:0.85, requireIndices:[0,3], primeWeights:[3,2,2,3], spread:0.3,  recentWindow:6 },
       { minCleared:25, factorCounts:[5,5,5,4], minValue:100, maxValue:9999, fourDigitRate:0.75, requireRate:0.9,  requireIndices:[0,3], primeWeights:[3,1,2,3], spread:0.25, recentWindow:6 }
+    ]
+  },
+  extreme: {
+    label: "激ムズ",
+    /* むずかしいと同じ配置で、5の位置（下）だけを13に置き換える。
+       斜めは右上33・右下39・左下91・左上77 */
+    primes: [11, 3, 13, 7],
+    /* primeWeights と requireIndices は上11・右3・下13・左7の順。
+       必須素数は13だけにして、後半ほど13を含む問題を多くする */
+    stages: [
+      { minCleared:0,  factorCounts:[2,2,2,3], minValue:10,  maxValue:99,   fourDigitRate:0,    requireRate:0,    requireIndices:[2], primeWeights:[2,4,1,3], spread:1,    recentWindow:4, minDistinct:1, requireDiag:false },
+      { minCleared:5,  factorCounts:[3,3,3,2], minValue:21,  maxValue:999,  fourDigitRate:0,    requireRate:0.3,  requireIndices:[2], primeWeights:[2,3,2,3], spread:0.85, recentWindow:5 },
+      { minCleared:10, factorCounts:[3,4,4],   minValue:100, maxValue:2000, fourDigitRate:0.1,  requireRate:0.5,  requireIndices:[2], primeWeights:[2,3,2,2], spread:0.6,  recentWindow:6 },
+      { minCleared:15, factorCounts:[4,4,4,5], minValue:100, maxValue:5000, fourDigitRate:0.3,  requireRate:0.65, requireIndices:[2], primeWeights:[2,2,3,2], spread:0.45, recentWindow:6 },
+      { minCleared:20, factorCounts:[5,5,4],   minValue:100, maxValue:9999, fourDigitRate:0.6,  requireRate:0.8,  requireIndices:[2], primeWeights:[3,2,3,2], spread:0.3,  recentWindow:6 },
+      { minCleared:25, factorCounts:[5,5,5,4], minValue:100, maxValue:9999, fourDigitRate:0.75, requireRate:0.9,  requireIndices:[2], primeWeights:[3,1,3,2], spread:0.25, recentWindow:6 }
     ]
   }
 };
@@ -297,7 +331,7 @@ function factorial(n){ var r = 1; for(var i = 2; i <= n; i++) r *= i; return r; 
 
 /* 出題生成: 指数の組み合わせをすべて列挙し、条件を満たすものから重み付きで選ぶ。
    原則として「斜めで割れる組み合わせ（隣り合う素数のペア）」を1つ以上含み、
-   素数の種類は2つ以上（高難易度の最初の段階だけ例外。上の段階表の注記参照）。
+   素数の種類は2つ以上（むずかしいの最初の段階だけ例外。上の段階表の注記参照）。
    条件を満たす候補が無ければ、
    直近重複 → 4桁/必須素数 → 下限 の順に条件を緩める（上限は緩めない）。 */
 function generateQuestion(diffKey, cleared, recentValues){
@@ -307,7 +341,7 @@ function generateQuestion(diffKey, cleared, recentValues){
   var recent = recentValues.slice(-stage.recentWindow);
   var factorCount = stage.factorCounts[Math.floor(Math.random() * stage.factorCounts.length)];
   /* 選んだ素因数の個数で候補が無ければ、条件を緩める前に他の個数も試す
-     （高難易度の最初の段階など、候補が少ないところで重複を避けるため） */
+     （むずかしいの最初の段階など、候補が少ないところで重複を避けるため） */
   var factorCountOptions = [factorCount];
   stage.factorCounts.forEach(function(fc){
     if(factorCountOptions.indexOf(fc) === -1) factorCountOptions.push(fc);
@@ -373,7 +407,7 @@ var POSITIONS = [
 var FLICK_MIN_PX = 24; /* フリックと判定する最小距離 */
 
 /* ===== 状態 ===== */
-var mode = "ready"; /* tutorial | ready | playing | finished */
+var mode = "ready"; /* tutorial | ready（ホーム） | standby（スタート前） | playing | finished */
 var difficulty = "normal";
 var value = null;
 var clearedCount = 0, misses = 0;
@@ -381,7 +415,7 @@ var endAt = 0, timerId = null;
 var trailParts = [];
 var recentQuestions = []; /* 直近の出題（重複回避用） */
 
-/* チュートリアル: 通常の素数で、まず上下左右、次に斜め */
+/* チュートリアル: ふつうの素数で、まず上下左右、次に斜め */
 var TUTORIAL = [
   { value:12, steps:[
     { dir:"n", text:"真ん中の数を割っていくよ。<br>12は2で割れるよ。" },
@@ -401,10 +435,17 @@ var messageEl = document.getElementById("message");
 var trailEl = document.getElementById("trail");
 var popEl = document.getElementById("pop");
 var startBtn = document.getElementById("start-btn");
-var howtoBtn = document.getElementById("howto-btn");
+var homeBtn = document.getElementById("home-btn");
 var resultEl = document.getElementById("result");
-var noteEl = document.getElementById("note");
-var diffBtns = Array.prototype.slice.call(document.querySelectorAll(".difficulty button"));
+var appEl = document.getElementById("app");
+var hudWrapEl = document.getElementById("hud-wrap");
+var homeControlsEl = document.getElementById("home-controls");
+var gameControlsEl = document.getElementById("game-controls");
+var diffNameEl = document.getElementById("diff-name");
+var diffPrevBtn = document.getElementById("diff-prev");
+var diffNextBtn = document.getElementById("diff-next");
+var homeStartBtn = document.getElementById("home-start");
+var homeHowtoBtn = document.getElementById("home-howto");
 var tileByKey = {};
 var DIR_BY_KEY = {};
 var centerEl, centerNumEl;
@@ -527,25 +568,23 @@ function clearHints(){
   Object.keys(tileByKey).forEach(function(k){ tileByKey[k].classList.remove("hint"); });
 }
 function updateControls(){
-  var locked = (mode === "playing" || mode === "tutorial");
-  diffBtns.forEach(function(b){ b.disabled = locked; });
+  var isHome = (mode === "ready");
+  appEl.classList.toggle("home", isHome);
+  hudWrapEl.hidden = isHome;
+  trailEl.hidden = isHome;
+  homeControlsEl.hidden = !isHome;
+  gameControlsEl.hidden = isHome;
 }
 
 /* ===== 難易度 ===== */
 function setDifficulty(key){
   if(mode === "playing" || mode === "tutorial") return;
   difficulty = key;
-  diffBtns.forEach(function(b){
-    var active = b.getAttribute("data-diff") === key;
-    b.classList.toggle("active", active);
-    b.setAttribute("aria-pressed", active ? "true" : "false");
-  });
+  diffNameEl.textContent = DIFFICULTIES[key].label;
   buildBoard(DIFFICULTIES[key].primes);
-  noteEl.innerHTML = DIFFICULTIES[key].note;
   mode = "ready";
   clearedCount = 0; misses = 0;
   resultEl.hidden = true;
-  startBtn.textContent = "スタート";
   setValue(null);
   trailParts = []; renderTrail();
   setMessage("");
@@ -553,9 +592,16 @@ function setDifficulty(key){
   renderBest();
   updateControls();
 }
-diffBtns.forEach(function(b){
-  b.addEventListener("click", function(){ setDifficulty(b.getAttribute("data-diff")); });
-});
+/* 左右の切り替えで ふつう→むずかしい→激ムズ と巡回する（盤面プレビューも切り替わる） */
+var DIFFICULTY_ORDER = ["normal", "high", "extreme"];
+function cycleDifficulty(step){
+  var i = DIFFICULTY_ORDER.indexOf(difficulty);
+  var next = DIFFICULTY_ORDER[
+    (i + step + DIFFICULTY_ORDER.length) % DIFFICULTY_ORDER.length];
+  setDifficulty(next);
+}
+diffPrevBtn.addEventListener("click", function(){ cycleDifficulty(-1); });
+diffNextBtn.addEventListener("click", function(){ cycleDifficulty(1); });
 
 /* ===== 割る処理 ===== */
 function tryDivide(d){
@@ -623,11 +669,13 @@ function startGame(){
   renderHud();
   updateControls();
 }
-/* 「最初から」「もう一度」は即再開せず、スタート前画面に戻る。
-   難易度は直前に遊んでいたものを選んだままにする。 */
-function backToReady(){
+/* スタート前画面: HUD（0/30・10.0s・ミス0回）と満タンのゲージ、
+   中央「?」の盤面（選んだ難易度の配置）、「スタート」ボタンだけ。
+   ホームの「ゲームスタート」、「最初から」、「もう一度」はすべてここに来る。
+   難易度は直前に選んでいたものをそのまま使う。 */
+function goStandby(){
   clearInterval(timerId);
-  mode = "ready";
+  mode = "standby";
   clearedCount = 0; misses = 0;
   endAt = Date.now() + TIME_LIMIT_MS; /* のこり時間を初期値（10秒）に戻す */
   resultEl.hidden = true;
@@ -642,6 +690,7 @@ function backToReady(){
   renderHud();
   renderBest();
   updateControls();
+  window.scrollTo({ top:0 });
 }
 function nextQuestion(){
   var q = generateQuestion(difficulty, clearedCount, recentQuestions);
@@ -677,7 +726,8 @@ function finishGame(allCleared){
 /* ===== 最高クリア数（難易度ごと） ===== */
 var BEST_KEYS = {
   normal: "prime-factor-game-best-clear-normal",
-  high: "prime-factor-game-best-clear-high"
+  high: "prime-factor-game-best-clear-high",
+  extreme: "prime-factor-game-best-clear-extreme"
 };
 var TUT_KEY = "prime-factor-game-tutorial-done";
 function loadBest(key){
@@ -697,10 +747,10 @@ function renderBest(){
     return DIFFICULTIES[key].label + " " + (best === null ? "—" : best + "問");
   }
   document.getElementById("best").textContent =
-    "最高クリア数　" + fmt("normal") + " ／ " + fmt("high");
+    "最高クリア数　" + fmt("normal") + " ／ " + fmt("high") + " ／ " + fmt("extreme");
 }
 
-/* ===== チュートリアル（通常の素数で教える） ===== */
+/* ===== チュートリアル（ふつうの素数で教える） ===== */
 function startTutorial(){
   mode = "tutorial";
   tutStage = 0; tutStep = 0; tutLocked = false;
@@ -775,14 +825,15 @@ function finishTutorial(){
     '<span class="final-line">斜めで割るとより多く回復するから、</span>' +
     '<span class="final-line">斜めを活用しよう！</span>' +
     '<span class="final-line">30問クリアでゲームクリアだよ。</span>');
-  startBtn.textContent = "スタート";
   renderHud();
+  renderBest();
   updateControls();
 }
 
 /* ===== フリック判定（8方向） ===== */
 var pointerStart = null;
 boardEl.addEventListener("pointerdown", function(e){
+  if(mode !== "playing" && mode !== "tutorial") return;
   pointerStart = { x:e.clientX, y:e.clientY, id:e.pointerId };
 });
 boardEl.addEventListener("pointermove", function(e){
@@ -812,6 +863,11 @@ boardEl.addEventListener("pointercancel", function(e){ endPointer(e, true); });
 
 /* キーボード（矢印＝上下左右、Q/E/Z/C＝斜め） */
 document.addEventListener("keydown", function(e){
+  if(mode === "ready" && (e.key === "ArrowLeft" || e.key === "ArrowRight")){
+    e.preventDefault();
+    cycleDifficulty(e.key === "ArrowLeft" ? -1 : 1);
+    return;
+  }
   var map = { ArrowUp:"n", ArrowRight:"e", ArrowDown:"s", ArrowLeft:"w",
               q:"nw", e:"ne", z:"sw", c:"se" };
   var key = map[e.key] || map[e.key.toLowerCase()];
@@ -820,10 +876,25 @@ document.addEventListener("keydown", function(e){
 
 startBtn.addEventListener("click", function(){
   if(mode === "tutorial"){ finishTutorial(); return; }
-  if(mode === "playing" || mode === "finished"){ backToReady(); return; }
-  startGame();
+  if(mode === "playing" || mode === "finished"){ goStandby(); return; }
+  if(mode === "standby") startGame();
 });
-howtoBtn.addEventListener("click", startTutorial);
+/* 「ホーム」: タイマーを止めてホーム画面に戻る（選んでいた難易度のまま） */
+function goHome(){
+  clearInterval(timerId);
+  clearTimeout(tutTimer);
+  hideFinger();
+  hideLevelUp();
+  mode = "ready"; /* setDifficulty のガードを通すため先に戻す */
+  setDifficulty(difficulty);
+  window.scrollTo({ top:0 });
+}
+homeBtn.addEventListener("click", goHome);
+homeStartBtn.addEventListener("click", function(){
+  /* 即開始ではなく、スタート前画面へ */
+  if(mode === "ready") goStandby();
+});
+homeHowtoBtn.addEventListener("click", startTutorial);
 
 /* ===== 初期表示 ===== */
 setDifficulty("normal");
@@ -831,6 +902,7 @@ var tutorialDone = false;
 try{
   tutorialDone = localStorage.getItem(TUT_KEY) === "1" ||
     loadBest("normal") !== null || loadBest("high") !== null ||
+    loadBest("extreme") !== null ||
     localStorage.getItem("prime-factor-game-best-score") !== null ||
     localStorage.getItem("prime-factor-game-best-ms") !== null;
 }catch(e){}
